@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Loom — branching design canvas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Schibsted+Grotesk:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;1,500&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&family=DM+Serif+Display&family=DM+Sans:wght@400;500;600&family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="loom-v3/styles.css" />
+<style>
+  .boot { position: fixed; inset: 0; display: grid; place-items: center; align-content: center; gap: 14px; font-family: 'Schibsted Grotesk', system-ui, sans-serif; color: #6E6A5E; background: #F2EEE8; }
+  .boot .mark { position: relative; display: inline-block; font-family: 'Fraunces', 'Lora', Georgia, serif; font-weight: 500; font-size: 64px; letter-spacing: -.03em; line-height: .95; color: #1B1916; padding: 4px 8px; }
+  .boot .mark svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .boot .sub { font-size: 12px; color: #A39B86; letter-spacing: .04em; }
+  .boot.err { color: #C24430; padding: 40px; text-align: left; white-space: pre-wrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; align-items: start; justify-items: start; background: #F2EEE8; }
+</style>
+</head>
+<body>
+<div id="root">
+  <div class="boot" id="boot">
+    <div class="mark">
+      Loom
+      <svg viewBox="0 0 400 130" preserveAspectRatio="none" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="boot-thread" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#F08A4C" />
+            <stop offset="50%" stop-color="#F5A6BD" />
+            <stop offset="100%" stop-color="#4763F0" />
+          </linearGradient>
+        </defs>
+        <path d="M -10 95 C 30 95, 60 95, 95 95 C 110 95, 135 105, 150 75 C 165 45, 180 45, 195 75 C 210 105, 235 105, 250 75 C 265 45, 280 45, 295 75 C 305 95, 330 95, 360 95 C 380 95, 405 95, 420 95"
+          stroke="url(#boot-thread)" stroke-width="3.4" stroke-linecap="round" fill="none" />
+        <circle cx="420" cy="95" r="3.4" fill="#4763F0" />
+      </svg>
+    </div>
+    <div class="sub" id="boot-msg">Loading…</div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script>
+  window.React = React;
+  window.ReactDOM = ReactDOM;
+
+  const FILES = [
+    'loom-v3/data.tsx',
+    'loom-v3/components.tsx',
+    'loom-v3/overlays.tsx',
+    'loom-v3/app.tsx',
+  ];
+
+  const msg = (t) => { const el = document.getElementById('boot-msg'); if (el) el.textContent = t; };
+  const showErr = (label, err) => {
+    const root = document.getElementById('root');
+    root.innerHTML = '';
+    const div = document.createElement('div');
+    div.className = 'boot err';
+    div.textContent = label + '\n\n' + (err && err.stack ? err.stack : String(err));
+    root.appendChild(div);
+    console.error(label, err);
+  };
+
+  (async function boot() {
+    try {
+      for (const path of FILES) {
+        msg('Loading ' + path.split('/').pop() + '…');
+        const res = await fetch(path);
+        if (!res.ok) throw new Error('Fetch failed: ' + path + ' → ' + res.status);
+        const src = await res.text();
+        let out;
+        try {
+          out = Babel.transform(src, { presets: ['typescript', 'react'], filename: path }).code;
+        } catch (e) {
+          throw new Error('Babel transform failed for ' + path + ':\n' + e.message);
+        }
+        try {
+          (new Function(out))();
+        } catch (e) {
+          throw new Error('Runtime error in ' + path + ':\n' + e.message);
+        }
+      }
+      if (!window.App) throw new Error('window.App never got defined — something in the load chain failed silently.');
+      msg('Mounting…');
+      ReactDOM.createRoot(document.getElementById('root')).render(
+        React.createElement(React.StrictMode, null, React.createElement(window.App))
+      );
+    } catch (e) {
+      showErr('Loom failed to boot', e);
+    }
+  })();
+</script>
+</body>
+</html>
+
+<style id="__om-edit-overrides">
+:is(h1,h2,h3,h4,h5,h6) >:is(h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,figcaption,label,span,a,em,strong,small,td,th,caption) { color: rgb(107, 100, 81) !important }
+</style>
